@@ -1,0 +1,454 @@
+-- ☠️ShinaFarm🤙
+-- Проверка игры + Выбор языка + Авто-кик с сообщением
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local UserInputService = game:GetService("UserInputService")
+local LocalPlayer = Players.LocalPlayer
+
+-- ==================== ПРОВЕРКА ИГРЫ ====================
+local allowedPlaceId = 537413528
+
+if game.PlaceId ~= allowedPlaceId then
+    pcall(function()
+        LocalPlayer:Kick("This is not the game. Хуй те")
+    end)
+    return
+end
+
+-- ==================== ПЕРЕМЕННЫЕ ====================
+local currentLang = nil
+local tgotoActive = false
+local tgotoConnection = nil
+local flySpeed = 350
+local waitTime = 20
+local isWaiting = false
+
+local routePoints = {
+    Vector3.new(-51.0, 48.3, 466.3),
+    Vector3.new(-56.4, 84.1, 8644.7),
+    Vector3.new(-57.2, -352.0, 9493.3)
+}
+local currentPoint = 1
+
+-- ==================== ПЕРЕВОДЫ ====================
+local translations = {
+    RU = {
+        title = "☠️ShinaFarm🤙",
+        statusWaiting = "📍 Статус: Ожидание запуска",
+        statusFlying = "Летс гоу",
+        statusWaitingAtTarget = "ждёмс",
+        statusStopped = "📍 Статус: Остановлен",
+        statusCountdown = "ждёмс ",
+        btnStart = "Погнале",
+        btnStop = "⏹️ СТОП",
+        loadingTitle = "🔄 ЗАГРУЗКА",
+        loadingText = "Ожидание у цели...",
+        loadingBack = "Вернуться",
+        langTitle = "🌐 ВЫБОР ЯЗЫКА",
+        langDesc = "Выбери язык / Choose language",
+        langRU = "🇷🇺 Русский",
+        langEN = "🇬🇧 English",
+        badGame = "This is not the game. Хуй те"
+    },
+    EN = {
+        title = "☠️ShinaFarm🤙",
+        statusWaiting = "📍 Status: Waiting to start",
+        statusFlying = "Let's go",
+        statusWaitingAtTarget = "Wait",
+        statusStopped = "📍 Status: Stopped",
+        statusCountdown = "Wait ",
+        btnStart = "Go",
+        btnStop = "⏹️ STOP",
+        loadingTitle = "🔄 LOADING",
+        loadingText = "Waiting at target...",
+        loadingBack = "Back",
+        langTitle = "🌐 LANGUAGE SELECT",
+        langDesc = "Выбери язык / Choose language",
+        langRU = "🇷🇺 Русский",
+        langEN = "🇬🇧 English",
+        badGame = "This is not the game. Хуй те"
+    }
+}
+
+local function t(key)
+    if not currentLang then return translations["RU"][key] or key end
+    return translations[currentLang][key] or key
+end
+
+-- ==================== ОКНО ВЫБОРА ЯЗЫКА ====================
+local gui = Instance.new("ScreenGui")
+gui.Parent = game.CoreGui
+gui.Name = "ShinaFarm"
+
+local langFrame = Instance.new("Frame")
+langFrame.Size = UDim2.new(0, 200, 0, 130)
+langFrame.Position = UDim2.new(0.5, -100, 0.5, -65)
+langFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 20)
+langFrame.BackgroundTransparency = 0.03
+langFrame.BorderSizePixel = 0
+langFrame.Active = true
+langFrame.Parent = gui
+Instance.new("UICorner", langFrame).CornerRadius = UDim.new(0, 14)
+
+local langStroke = Instance.new("UIStroke", langFrame)
+langStroke.Thickness = 2.5
+langStroke.Color = Color3.fromRGB(0, 255, 200)
+langStroke.Transparency = 0.3
+
+local langTitle = Instance.new("TextLabel")
+langTitle.Size = UDim2.new(1, 0, 0, 32)
+langTitle.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+langTitle.BackgroundTransparency = 0.3
+langTitle.BorderSizePixel = 0
+langTitle.Text = "🌐 ВЫБОР ЯЗЫКА"
+langTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+langTitle.Font = Enum.Font.GothamBold
+langTitle.TextSize = 14
+langTitle.Parent = langFrame
+Instance.new("UICorner", langTitle).CornerRadius = UDim.new(0, 14)
+
+local langDesc = Instance.new("TextLabel")
+langDesc.Size = UDim2.new(1, -10, 0, 18)
+langDesc.Position = UDim2.new(0, 5, 0, 38)
+langDesc.BackgroundTransparency = 1
+langDesc.Text = "Выбери язык / Choose language"
+langDesc.TextColor3 = Color3.fromRGB(180, 180, 180)
+langDesc.Font = Enum.Font.Gotham
+langDesc.TextSize = 10
+langDesc.Parent = langFrame
+
+local btnRU = Instance.new("TextButton")
+btnRU.Size = UDim2.new(1, -16, 0, 34)
+btnRU.Position = UDim2.new(0, 8, 0, 60)
+btnRU.BackgroundColor3 = Color3.fromRGB(0, 180, 140)
+btnRU.BorderSizePixel = 0
+btnRU.Text = "🇷🇺 Русский"
+btnRU.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnRU.Font = Enum.Font.GothamBold
+btnRU.TextSize = 13
+btnRU.AutoButtonColor = false
+btnRU.Parent = langFrame
+Instance.new("UICorner", btnRU).CornerRadius = UDim.new(0, 10)
+
+local btnEN = Instance.new("TextButton")
+btnEN.Size = UDim2.new(1, -16, 0, 34)
+btnEN.Position = UDim2.new(0, 8, 0, 98)
+btnEN.BackgroundColor3 = Color3.fromRGB(0, 150, 200)
+btnEN.BorderSizePixel = 0
+btnEN.Text = "🇬🇧 English"
+btnEN.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnEN.Font = Enum.Font.GothamBold
+btnEN.TextSize = 13
+btnEN.AutoButtonColor = false
+btnEN.Parent = langFrame
+Instance.new("UICorner", btnEN).CornerRadius = UDim.new(0, 10)
+
+-- ==================== ОСНОВНОЙ GUI ====================
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 220, 0, 140)
+mainFrame.Position = UDim2.new(0.5, -110, 0, 10)
+mainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 20)
+mainFrame.BackgroundTransparency = 0.05
+mainFrame.BorderSizePixel = 0
+mainFrame.Draggable = true
+mainFrame.Active = true
+mainFrame.ClipsDescendants = true
+mainFrame.Visible = false
+mainFrame.Parent = gui
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 14)
+
+local MainStroke = Instance.new("UIStroke", mainFrame)
+MainStroke.Thickness = 2.5
+MainStroke.Color = Color3.fromRGB(0, 255, 200)
+MainStroke.Transparency = 0.3
+
+task.spawn(function()
+    local colors = {
+        Color3.fromRGB(0, 255, 200),
+        Color3.fromRGB(0, 200, 255),
+        Color3.fromRGB(150, 0, 255),
+        Color3.fromRGB(0, 255, 150)
+    }
+    local i = 1
+    while gui.Parent do
+        pcall(function()
+            MainStroke.Color = colors[i]:Lerp(colors[i % 4 + 1], math.sin(tick() * 2) * 0.5 + 0.5)
+        end)
+        if tick() % 2 < 0.1 then i = i % 4 + 1 end
+        task.wait(0.03)
+    end
+end)
+
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 32)
+titleBar.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+titleBar.BackgroundTransparency = 0.3
+titleBar.BorderSizePixel = 0
+titleBar.Parent = mainFrame
+Instance.new("UICorner", titleBar).CornerRadius = UDim.new(0, 14)
+
+local titleGradient = Instance.new("UIGradient", titleBar)
+titleGradient.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 255, 200)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 150, 255))
+}
+titleGradient.Rotation = 45
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 1, 0)
+title.BackgroundTransparency = 1
+title.Text = "☠️ShinaFarm🤙"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.Parent = titleBar
+
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(1, -10, 0, 18)
+statusLabel.Position = UDim2.new(0, 8, 0, 38)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = ""
+statusLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
+statusLabel.Font = Enum.Font.GothamBold
+statusLabel.TextSize = 10
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.Parent = mainFrame
+
+local progressFrame = Instance.new("Frame")
+progressFrame.Size = UDim2.new(1, -16, 0, 4)
+progressFrame.Position = UDim2.new(0, 8, 0, 60)
+progressFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+progressFrame.BorderSizePixel = 0
+progressFrame.Parent = mainFrame
+Instance.new("UICorner", progressFrame).CornerRadius = UDim.new(1, 0)
+
+local progressFill = Instance.new("Frame")
+progressFill.Size = UDim2.new(0, 0, 1, 0)
+progressFill.BackgroundColor3 = Color3.fromRGB(0, 255, 200)
+progressFill.BorderSizePixel = 0
+progressFill.Parent = progressFrame
+Instance.new("UICorner", progressFill).CornerRadius = UDim.new(1, 0)
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(1, -16, 0, 34)
+toggleBtn.Position = UDim2.new(0, 8, 0, 70)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 180, 140)
+toggleBtn.BorderSizePixel = 0
+toggleBtn.Text = ""
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.Font = Enum.Font.GothamBold
+toggleBtn.TextSize = 13
+toggleBtn.AutoButtonColor = false
+toggleBtn.Parent = mainFrame
+Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(0, 10)
+
+-- ==================== ОКНО ЗАГРУЗКИ ====================
+local loadingFrame = Instance.new("Frame")
+loadingFrame.Size = UDim2.new(0, 180, 0, 100)
+loadingFrame.Position = UDim2.new(0.5, -90, 0.5, -50)
+loadingFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 20)
+loadingFrame.BorderSizePixel = 0
+loadingFrame.Visible = false
+loadingFrame.Draggable = true
+loadingFrame.Active = true
+loadingFrame.ZIndex = 100
+loadingFrame.Parent = gui
+Instance.new("UICorner", loadingFrame).CornerRadius = UDim.new(0, 12)
+
+local loadingStroke = Instance.new("UIStroke", loadingFrame)
+loadingStroke.Thickness = 2
+loadingStroke.Color = Color3.fromRGB(255, 150, 0)
+loadingStroke.ZIndex = 101
+
+local loadingTitle = Instance.new("TextLabel")
+loadingTitle.Size = UDim2.new(1, 0, 0, 28)
+loadingTitle.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+loadingTitle.BorderSizePixel = 0
+loadingTitle.Text = "🔄 ЗАГРУЗКА"
+loadingTitle.TextColor3 = Color3.fromRGB(255, 150, 0)
+loadingTitle.Font = Enum.Font.GothamBold
+loadingTitle.TextSize = 13
+loadingTitle.ZIndex = 102
+loadingTitle.Parent = loadingFrame
+Instance.new("UICorner", loadingTitle).CornerRadius = UDim.new(0, 12)
+
+local loadingText = Instance.new("TextLabel")
+loadingText.Size = UDim2.new(1, -10, 0, 20)
+loadingText.Position = UDim2.new(0, 5, 0, 33)
+loadingText.BackgroundTransparency = 1
+loadingText.Text = "Ожидание у цели..."
+loadingText.TextColor3 = Color3.fromRGB(255, 200, 100)
+loadingText.Font = Enum.Font.GothamBold
+loadingText.TextSize = 11
+loadingText.ZIndex = 102
+loadingText.Parent = loadingFrame
+
+local loadingTimer = Instance.new("TextLabel")
+loadingTimer.Size = UDim2.new(1, -10, 0, 24)
+loadingTimer.Position = UDim2.new(0, 5, 0, 53)
+loadingTimer.BackgroundTransparency = 1
+loadingTimer.Text = "20"
+loadingTimer.TextColor3 = Color3.fromRGB(255, 255, 255)
+loadingTimer.Font = Enum.Font.GothamBold
+loadingTimer.TextSize = 18
+loadingTimer.ZIndex = 102
+loadingTimer.Parent = loadingFrame
+
+local loadingBackBtn = Instance.new("TextButton")
+loadingBackBtn.Size = UDim2.new(1, -10, 0, 22)
+loadingBackBtn.Position = UDim2.new(0, 5, 0, 78)
+loadingBackBtn.BackgroundColor3 = Color3.fromRGB(100, 100, 100)
+loadingBackBtn.BorderSizePixel = 0
+loadingBackBtn.Text = "Вернуться"
+loadingBackBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+loadingBackBtn.Font = Enum.Font.GothamBold
+loadingBackBtn.TextSize = 10
+loadingBackBtn.AutoButtonColor = false
+loadingBackBtn.ZIndex = 102
+loadingBackBtn.Parent = loadingFrame
+Instance.new("UICorner", loadingBackBtn).CornerRadius = UDim.new(0, 6)
+
+loadingBackBtn.MouseButton1Click:Connect(function()
+    loadingFrame.Visible = false
+end)
+
+-- ==================== ВЫБОР ЯЗЫКА ====================
+local function selectLanguage(lang)
+    currentLang = lang
+    langFrame.Visible = false
+    mainFrame.Visible = true
+    
+    title.Text = t("title")
+    statusLabel.Text = t("statusWaiting")
+    toggleBtn.Text = t("btnStart")
+    loadingTitle.Text = t("loadingTitle")
+    loadingText.Text = t("loadingText")
+    loadingBackBtn.Text = t("loadingBack")
+    
+    print("[ShinaFarm] Выбран язык: " .. lang)
+end
+
+btnRU.MouseButton1Click:Connect(function() selectLanguage("RU") end)
+btnEN.MouseButton1Click:Connect(function() selectLanguage("EN") end)
+
+-- ==================== ФУНКЦИЯ TGOTO ====================
+local function startTGOTO()
+    if tgotoActive then return end
+    tgotoActive = true
+    currentPoint = 1
+    isWaiting = false
+    
+    statusLabel.Text = t("statusFlying")
+    statusLabel.TextColor3 = Color3.fromRGB(0, 255, 200)
+    progressFill.Size = UDim2.new(0, 0, 1, 0)
+    
+    tgotoConnection = RunService.RenderStepped:Connect(function()
+        if not tgotoActive then return end
+        
+        pcall(function()
+            local char = LocalPlayer.Character
+            if not char then tgotoActive = false return end
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if not hrp then return end
+            
+            for _, part in pairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = false end
+            end
+            
+            if isWaiting then return end
+            
+            local currentPos = hrp.Position
+            local goalPos = routePoints[currentPoint]
+            local direction = (goalPos - currentPos).Unit
+            local distance = (goalPos - currentPos).Magnitude
+            
+            local speed = flySpeed
+            if distance < 50 then speed = flySpeed * 0.6 end
+            if distance < 10 then speed = flySpeed * 0.3 end
+            
+            hrp.Velocity = direction * speed
+            hrp.AssemblyLinearVelocity = direction * speed
+            
+            if direction.Magnitude > 0.1 then
+                hrp.CFrame = CFrame.lookAt(currentPos, Vector3.new(goalPos.X, currentPos.Y, goalPos.Z))
+            end
+            
+            local progress = ((currentPoint - 1) / 3) + (1 / 3) * (1 - distance / 200)
+            progressFill.Size = UDim2.new(math.clamp(progress, 0, 1), 0, 1, 0)
+            
+            if distance < 5 then
+                if currentPoint < 3 then
+                    currentPoint = currentPoint + 1
+                    statusLabel.Text = t("statusFlying")
+                    statusLabel.TextColor3 = Color3.fromRGB(255, 200, 0)
+                else
+                    hrp.Velocity = Vector3.new(0, 0, 0)
+                    hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+                    isWaiting = true
+                    progressFill.Size = UDim2.new(1, 0, 1, 0)
+                    
+                    statusLabel.Text = t("statusWaitingAtTarget")
+                    statusLabel.TextColor3 = Color3.fromRGB(255, 150, 0)
+                    
+                    loadingFrame.Visible = true
+                    loadingTitle.Text = t("loadingTitle")
+                    loadingText.Text = t("loadingText")
+                    
+                    local timeLeft = waitTime
+                    loadingTimer.Text = tostring(timeLeft)
+                    
+                    task.spawn(function()
+                        while timeLeft > 0 and tgotoActive and isWaiting do
+                            statusLabel.Text = t("statusCountdown") .. timeLeft
+                            loadingTimer.Text = tostring(timeLeft)
+                            task.wait(1)
+                            timeLeft = timeLeft - 1
+                        end
+                        if tgotoActive then
+                            loadingFrame.Visible = false
+                            isWaiting = false
+                            currentPoint = 1
+                            progressFill.Size = UDim2.new(0, 0, 1, 0)
+                            statusLabel.Text = t("statusFlying")
+                            statusLabel.TextColor3 = Color3.fromRGB(0, 255, 200)
+                        end
+                    end)
+                end
+            end
+        end)
+    end)
+end
+
+local function stopTGOTO()
+    tgotoActive = false
+    isWaiting = false
+    loadingFrame.Visible = false
+    if tgotoConnection then tgotoConnection:Disconnect() tgotoConnection = nil end
+    
+    pcall(function()
+        local char = LocalPlayer.Character
+        if char then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then hrp.Velocity = Vector3.new(0, 0, 0) hrp.AssemblyLinearVelocity = Vector3.new(0, 0, 0) end
+            for _, part in pairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.CanCollide = true end
+            end
+        end
+    end)
+    
+    statusLabel.Text = t("statusStopped")
+    statusLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
+    progressFill.Size = UDim2.new(0, 0, 1, 0)
+    toggleBtn.Text = t("btnStart")
+end
+
+toggleBtn.MouseButton1Click:Connect(function()
+    if tgotoActive then stopTGOTO()
+    else toggleBtn.Text = t("btnStop") startTGOTO() end
+end)
+
+print("[ShinaFarm] v5.2 загружен!")
+print("[ShinaFarm] Разрешённый Place ID: " .. allowedPlaceId)
+print("[ShinaFarm] В других играх кикает с сообщением: This is not the game. Хуй те")
